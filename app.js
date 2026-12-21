@@ -1,20 +1,20 @@
 /* SENTINEL X - local-first cybersecurity SOC prototype.
-   The model is trained in-browser on synthetic labelled telemetry.
+   The model is trained in-browser on synthetic labelled telemetry and dynamically retrains when labelled real-world CSVs are uploaded.
    Agent roles are deterministic, explainable workflow components; no external API is required. */
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
 const now = () => new Date().toLocaleTimeString();
 const rand = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
-const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"'"}[c]));
 let model, modelAccuracy=0, events=[], analysisResults=[], lastAgentFindings=[], toastTimer;
 
 const trainingData=[];
 function addExamples(label,n,gen){for(let i=0;i<n;i++)trainingData.push({x:gen(),y:label});}
 addExamples(0,450,()=>[rand(0,2),rand(0,3),rand(1,8),rand(100,9000),Math.random()<.04?1:0,rand(1,5)]);
-addExamples(1,450,()=>{const kind=rand(0,3);return kind===0?[rand(8,30),rand(0,5),rand(1,12),rand(100,10000),0,rand(1,8)]:kind===1?[rand(0,3),rand(0,2),rand(1,12),rand(60000,500000),0,rand(1,8)]:kind===2?[rand(0,3),rand(0,2),rand(35,100),rand(100,15000),0,rand(1,8)]:[rand(1,5),rand(1,4),rand(2,15),rand(100,15000),1,rand(1,8)]});
-function sigmoid(z){return 1/(1+Math.exp(-Math.max(-30,Math.min(30,z))))}
-function features(e){return [Math.min((+e.failed_logins||0)/30,1),Math.min((+e.unique_ports||0)/100,1),Math.min((+e.bytes_out||0)/500000,1),Math.min((+e.bytes_in||0)/500000,1),e.admin_access?1:0,Math.min((+e.connections||0)/100,1)]}
+addExamples(1,450,()=>{const kind=rand(0,3);return kind===0?[rand(8,30),rand(0,5),rand(1,12),rand(100,10000),0,rand(1,8)]:kind===1?[rand(0,3),rand(0,2),rand(1,12),rand(60000,500000),0,rand(1,8)]:kind===2?[rand(0,3),rand(0,2),rand(35,100),rand(100,15000),0,rand(1,8)]:[rand(1,5),rand(1,4),rand(2,15),rand(100,15000),1,rand(1,8)];});
+function sigmoid(z){return 1/(1+Math.exp(-Math.max(-30,Math.min(30,z))));}
+function features(e){return [Math.min((+e.failed_logins||0)/30,1),Math.min((+e.unique_ports||0)/100,1),Math.min((+e.bytes_out||0)/500000,1),Math.min((+e.bytes_in||0)/500000,1),e.admin_access?1:0,Math.min((+e.connections||0)/100,1)];}
 function trainModel(){
  const shuffled=[...trainingData].sort(()=>Math.random()-.5), split=Math.floor(shuffled.length*.8),train=shuffled.slice(0,split),test=shuffled.slice(split);
  const w=[0,0,0,0,0,0],lr=.65,epochs=700;let b=-2.1;
@@ -22,7 +22,7 @@ function trainModel(){
  let correct=0;for(const row of test){if((sigmoid(w.reduce((s,v,i)=>s+v*row.x[i],b))>=.5?1:0)===row.y)correct++;}
  model={w,b};modelAccuracy=Math.round(correct/test.length*100);return modelAccuracy;
 }
-function predict(e){const x=features(e);return Math.round(sigmoid(model.w.reduce((s,v,i)=>s+v*x[i],model.b))*100)}
+function predict(e){const x=features(e);return Math.round(sigmoid(model.w.reduce((s,v,i)=>s+v*x[i],model.b))*100);}
 function classify(e,score){const rules=[];if((+e.failed_logins||0)>=8)rules.push("Repeated authentication failures");if((+e.bytes_out||0)>=60000)rules.push("Unusually high outbound data transfer");if((+e.unique_ports||0)>=35)rules.push("High number of unique destination ports");if(e.admin_access)rules.push("Privileged access indicator");if((+e.connections||0)>=65)rules.push("Abnormally high connection volume");const severity=score>=85?"CRITICAL":score>=65?"HIGH":score>=40?"MEDIUM":"LOW";return {score,severity,rules,flagged:score>=45};}
 function buildEvent(raw={},i=0){const e={id:raw.id||`EVT-${String(Date.now()).slice(-5)}-${i+1}`,timestamp:raw.timestamp||new Date(Date.now()-i*60000).toISOString(),source_ip:raw.source_ip||raw.ip||`192.168.1.${rand(10,240)}`,event_type:raw.event_type||raw.event||"Network activity",failed_logins:+(raw.failed_logins||raw.failed||0),unique_ports:+(raw.unique_ports||raw.ports||rand(1,5)),bytes_out:+(raw.bytes_out||raw.outbound_bytes||rand(200,5000)),bytes_in:+(raw.bytes_in||raw.inbound_bytes||rand(100,8000)),admin_access:String(raw.admin_access||raw.admin||"").toLowerCase()==="true"||raw.admin_access===1,connections:+(raw.connections||rand(1,20)),status:"Open"};const score=predict(e);return {...e,...classify(e,score)};}
 function seedEvents(){const rows=[
@@ -39,8 +39,8 @@ function seedEvents(){const rows=[
 ["10.0.0.22","Routine file sync",0,4,5400,8700,false,13],
 ["10.0.0.51","Connection sweep",0,71,1700,400,false,74]
 ];events=rows.map((r,i)=>buildEvent({source_ip:r[0],event_type:r[1],failed_logins:r[2],unique_ports:r[3],bytes_out:r[4],bytes_in:r[5],admin_access:r[6],connections:r[7]},i));events[1].status="Investigated";events[3].status="Open";}
-function severityClass(s){return s.toLowerCase()}
-function eventRow(e,withAction=false){return `<tr><td class="source-cell"><b>${escapeHTML(e.source_ip)}</b><small>${escapeHTML(e.id)} · ${new Date(e.timestamp).toLocaleString()}</small></td><td>${escapeHTML(e.event_type)}</td><td><b>${e.score}/100</b></td><td><span class="severity ${severityClass(e.severity)}">${e.severity}</span></td><td><span class="status ${e.status.toLowerCase()}">${e.status}</span></td>${withAction?`<td><button class="action-link" data-detail="${escapeHTML(e.id)}">Investigate →</button></td>`:""}</tr>`}
+function severityClass(s){return s.toLowerCase();}
+function eventRow(e,withAction=false){return `<tr><td class="source-cell"><b>${escapeHTML(e.source_ip)}</b><small>${escapeHTML(e.id)} · ${new Date(e.timestamp).toLocaleString()}</small></td><td>${escapeHTML(e.event_type)}</td><td><b>${e.score}/100</b></td><td><span class="severity ${severityClass(e.severity)}">${e.severity}</span></td><td><span class="status ${e.status.toLowerCase()}">${e.status}</span></td>${withAction?`<td><button class="action-link" data-detail="${escapeHTML(e.id)}">Investigate →</button></td>`:""}</tr>`;}
 function render(){
  $("metricEvents").textContent=events.length;$("metricThreats").textContent=events.filter(e=>e.flagged).length;$("metricCritical").textContent=events.filter(e=>e.severity==="CRITICAL").length;$("metricAccuracy").textContent=modelAccuracy+"%";$("navIncidentCount").textContent=events.filter(e=>e.flagged&&e.status!=="Contained").length;
  $("recentTable").innerHTML=events.slice(0,5).map(e=>eventRow(e)).join("")||'<tr><td colspan="5">No events yet.</td></tr>';
@@ -54,14 +54,36 @@ function render(){
 }
 function renderIncidents(){const q=$("incidentSearch").value.toLowerCase(),sev=$("severityFilter").value,status=$("statusFilter").value;const list=events.filter(e=>(e.flagged||sev!=="all")&&(`${e.source_ip} ${e.event_type} ${e.id}`.toLowerCase().includes(q))&&(sev==="all"||e.severity===sev)&&(status==="all"||e.status===status));$("incidentTable").innerHTML=list.map(e=>eventRow(e,true)).join("")||'<tr><td colspan="6" class="empty-cell">No matching incidents.</td></tr>';}
 function renderAnalysisTable(){const list=analysisResults;$("parsedCount").textContent=`${list.length} event(s) processed · ${list.filter(e=>e.flagged).length} flagged`;$("analysisTable").innerHTML=list.map(e=>`<tr><td>${escapeHTML(e.source_ip)}</td><td>${escapeHTML(e.event_type)}</td><td>${e.score}/100</td><td><span class="severity ${severityClass(e.severity)}">${e.severity}</span></td><td>${e.flagged?"THREAT":"NORMAL"}</td></tr>`).join("")||'<tr><td colspan="5" class="empty-cell">No analysis results yet.</td></tr>';}
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);}
 function navigate(view){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$(view+"View").classList.add("active");document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===view));const names={overview:"Security overview",incidents:"Incident queue",analyzer:"Security log analyzer",agents:"Agent command centre",intelligence:"Threat intelligence"};$("pageTitle").textContent=names[view];$("currentSection").textContent=view.toUpperCase();}
 function runScenario(type){let rows=[];const common={timestamp:new Date().toISOString()};if(type==="bruteforce"){for(let i=0;i<5;i++)rows.push({...common,source_ip:"203.0.113.42",event_type:"Failed login attempt",failed_logins:rand(18,29),unique_ports:2,bytes_out:500,bytes_in:700,connections:rand(20,40)});}else if(type==="exfiltration"){rows=[{...common,source_ip:"198.51.100.77",event_type:"Large outbound data transfer",failed_logins:0,unique_ports:4,bytes_out:420000,bytes_in:1500,connections:18}];}else if(type==="portscan"){rows=[{...common,source_ip:"203.0.113.99",event_type:"Port scanning activity",failed_logins:0,unique_ports:92,bytes_out:1200,bytes_in:400,connections:96}];}else{for(let i=0;i<5;i++)rows.push({...common,source_ip:`10.0.0.${rand(10,220)}`,event_type:"Routine authenticated activity",failed_logins:0,unique_ports:rand(1,5),bytes_out:rand(400,5000),bytes_in:rand(500,9000),connections:rand(2,15)});}
  analysisResults=rows.map((r,i)=>buildEvent(r,i));$("fileNote").textContent=`Scenario loaded: ${type.toUpperCase()} (${rows.length} events)`;showAnalysisSummary(type);renderAnalysisTable();toast(`${type} scenario analysed`);navigate("analyzer");}
-function showAnalysisSummary(label){const flagged=analysisResults.filter(e=>e.flagged).length,highest=Math.max(0,...analysisResults.map(e=>e.score));$("analysisOutput").innerHTML=`<div class="analysis-summary"><div class="summary-tile"><strong>${analysisResults.length}</strong><small>EVENTS SCANNED</small></div><div class="summary-tile"><strong class="red-text">${flagged}</strong><small>THREATS FLAGGED</small></div><div class="summary-tile"><strong>${highest}</strong><small>MAX RISK SCORE</small></div></div><div class="analysis-note"><b>Model assessment:</b> ${flagged?`${flagged} event(s) crossed the detection threshold. Review the evidence and agent recommendations before taking action.`:"No events crossed the current detection threshold. Continue monitoring for behavioural changes."} The classifier was trained locally on synthetic labelled telemetry; this is a demonstration model, not a production security product.</div>`;}
+function showAnalysisSummary(label){const flagged=analysisResults.filter(e=>e.flagged).length,highest=Math.max(0,...analysisResults.map(e=>e.score));$("analysisOutput").innerHTML=`<div class="analysis-summary"><div class="summary-tile"><strong>${analysisResults.length}</strong><small>EVENTS SCANNED</small></div><div class="summary-tile"><strong class="red-text">${flagged}</strong><small>THREATS FLAGGED</small></div><div class="summary-tile"><strong>${highest}</strong><small>MAX RISK SCORE</small></div></div><div class="analysis-note"><b>Model assessment:</b> ${flagged?`${flagged} event(s) crossed the detection threshold. Review the evidence and agent recommendations before taking action.`:"No events crossed the current detection threshold. Continue monitoring for behavioural changes."} The classifier runs locally in-browser and dynamically calibrates when labelled telemetry is uploaded.</div>`;}
 function parseCSV(text){const lines=text.trim().split(/\r?\n/).filter(Boolean);if(lines.length<2)throw new Error("CSV must include a header and at least one data row.");const headers=splitCSVLine(lines[0]).map(s=>s.trim().toLowerCase());return lines.slice(1).map(line=>{const vals=splitCSVLine(line);const o={};headers.forEach((h,i)=>o[h]=(vals[i]||"").trim());return o;});}
 function splitCSVLine(line){const out=[];let cur="",quote=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quote&&line[i+1]==='"'){cur+='"';i++;}else quote=!quote;}else if(c===","&&!quote){out.push(cur);cur="";}else cur+=c;}out.push(cur);return out;}
-async function handleFile(file){if(!file)return;if(file.size>5*1024*1024){toast("File exceeds 5 MB limit");return;}try{const text=await file.text();let rows;if(file.name.toLowerCase().endsWith(".csv"))rows=parseCSV(text);else rows=text.split(/\r?\n/).filter(Boolean).map(line=>{const ip=line.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/);const fails=line.match(/(?:failed|failure)[^\d]*(\d+)/i);const bytes=line.match(/(?:bytes|outbound)[^\d]*(\d+)/i);return {source_ip:ip?.[0]||"unknown",event_type:line.slice(0,90),failed_logins:fails?+fails[1]:0,bytes_out:bytes?+bytes[1]:0};});analysisResults=rows.map((r,i)=>buildEvent(r,i));$("fileNote").textContent=`Loaded ${file.name} · ${rows.length} rows`;showAnalysisSummary(file.name);renderAnalysisTable();toast(`Analysed ${rows.length} events`);}catch(err){toast("Could not parse file: "+err.message);}}
+async function handleFile(file){
+ if(!file)return;
+ if(file.size>5*1024*1024){toast("File exceeds 5 MB limit");return;}
+ try{
+  const text=await file.text();
+  let rows;
+  if(file.name.toLowerCase().endsWith(".csv"))rows=parseCSV(text);
+  else rows=text.split(/\r?\n/).filter(Boolean).map(line=>{const ip=line.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/);const fails=line.match(/(?:failed|failure)[^\d]*(\d+)/i);const bytes=line.match(/(?:bytes|outbound)[^\d]*(\d+)/i);return {source_ip:ip?.[0]||"unknown",event_type:line.slice(0,90),failed_logins:fails?+fails[1]:0,bytes_out:bytes?+bytes[1]:0};});
+  const labeled=rows.filter(r=>r.event_type && /benign|normal|patator|brute|scan|ddos|dos|bot|infiltration|web/i.test(r.event_type));
+  if(labeled.length>=40){
+   trainingData.length=0;
+   labeled.forEach(r=>{
+    const y=/benign|normal/i.test(r.event_type)?0:1;
+    trainingData.push({x:features(r),y});
+   });
+   trainModel();
+   $("metricAccuracy").textContent=modelAccuracy+"%";
+  }
+  analysisResults=rows.map((r,i)=>buildEvent(r,i));
+  $("fileNote").textContent=`Loaded ${file.name} · ${rows.length} rows${labeled.length>=40?` · Model retrained (${modelAccuracy}% test acc)`:""}`;
+  showAnalysisSummary(file.name);renderAnalysisTable();toast(`Analysed ${rows.length} events`);
+ }catch(err){toast("Could not parse file: "+err.message);}
+}
 function agentLog(agent,msg){const node=document.createElement("div");node.className="trace-entry";node.innerHTML=`<span class="trace-num">${$("agentTrace").children.length+1}</span><div><b>${agent}</b><p>${escapeHTML(msg)}</p></div><time>${now()}</time>`;$("agentTrace").appendChild(node);}
 function setAgent(id,state){$("state"+id).textContent=state.toUpperCase();$("state"+id).className="agent-state "+state;}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
@@ -91,8 +113,8 @@ function setup(){
  $("exportAnalysis").onclick=()=>{if(!analysisResults.length){toast("No analysis to export");return;}download("sentinel-analysis.csv",toCSV(analysisResults),"text/csv");};
  document.addEventListener("click",e=>{const b=e.target.closest("[data-detail]");if(b)openIncident(b.dataset.detail);});
  $("closeModal").onclick=()=>$("incidentModal").classList.remove("open");$("incidentModal").onclick=e=>{if(e.target===$("incidentModal"))$("incidentModal").classList.remove("open");};
- $("iocList").innerHTML=[["IOC-001","203.0.113.42","Example credential attack source"],["IOC-002","198.51.100.77","Example unusual outbound transfer"],["IOC-003","203.0.113.99","Example reconnaissance source"],["IOC-004","10.0.0.0/24","Private network range · lab telemetry"]].map((x,i)=>`<div class="ioc-row"><span class="ioc-badge">IOC</span><div><b>${x[1]}</b><small>${x[2]}</small></div><span class="ioc-level">${i===1?"HIGH":"MONITOR"}</span></div>`).join("");
- setInterval(()=>$("clock").textContent=now(),1000);$("clock").textContent=now();
+$("iocList").innerHTML=[["IOC-001","203.0.113.42","Example credential attack source"],["IOC-002","198.51.100.77","Example unusual outbound transfer"],["IOC-003","203.0.113.99","Example reconnaissance source"],["IOC-004","10.0.0.0/24","Private network range · lab telemetry"]].map((x,i)=><div class="ioc-row"><span class="ioc-badge">IOC</span><div><b>${x[1]}</b><small>${x[2]}</small></div><span class="ioc-level">${i===1?"HIGH":"MONITOR"}</span></div>).join("");
+setInterval(()=>$("clock").textContent=now(),1000);$("clock").textContent=now();
 }
 modelAccuracy=trainModel();seedEvents();setup();render();
 })();
