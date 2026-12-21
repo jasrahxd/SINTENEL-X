@@ -113,7 +113,9 @@ function setup(){
  $("exportAnalysis").onclick=()=>{if(!analysisResults.length){toast("No analysis to export");return;}download("sentinel-analysis.csv",toCSV(analysisResults),"text/csv");};
  document.addEventListener("click",e=>{const b=e.target.closest("[data-detail]");if(b)openIncident(b.dataset.detail);});
  $("closeModal").onclick=()=>$("incidentModal").classList.remove("open");$("incidentModal").onclick=e=>{if(e.target===$("incidentModal"))$("incidentModal").classList.remove("open");};
-$("iocList").innerHTML=[["IOC-001","203.0.113.42","Example credential attack source"],["IOC-002","198.51.100.77","Example unusual outbound transfer"],["IOC-003","203.0.113.99","Example reconnaissance source"],["IOC-004","10.0.0.0/24","Private network range · lab telemetry"]].map((x,i)=><div class="ioc-row"><span class="ioc-badge">IOC</span><div><b>${x[1]}</b><small>${x[2]}</small></div><span class="ioc-level">${i===1?"HIGH":"MONITOR"}</span></div>).join("");
+$("iocList").innerHTML=[["IOC-001","203.0.113.42","Example credential attack source"],["IOC-002","198.51.100.77","Example unusual outbound transfer"],["IOC-003","203.0.113.99","Example reconnaissance source"],["IOC-004","10.0.0.0/24","Private network range · lab telemetry"]].map((x,i)=>`<div class="ioc-row"><span class="ioc-badge">IOC</span><div><b>${x[1]}</b><small>${x[2]}</small></div><span class="ioc-level">${i===1?"HIGH":"MONITOR"}</span></div>`).join("");
+setInterval(()=>$("clock").textContent=now(),1000);$("clock").textContent=now();
+
 setInterval(()=>$("clock").textContent=now(),1000);$("clock").textContent=now();
 }
 modelAccuracy=trainModel();seedEvents();setup();render();
