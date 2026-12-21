@@ -14,7 +14,7 @@
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="#"><span class="brand-mark">S<span>✳</span></span><span>SENTINEL <b>X</b><small>SECURITY INTELLIGENCE</small></span></a>
-      <div class="workspace"><span class="pulse-dot"></span> SOC WORKSPACE <span class="workspace-tag">DEMO</span></div>
+      <div class="workspace"><span class="pulse-dot"></span> SOC WORKSPACE <span class="workspace-tag">LIVE</span></div>
       <nav>
         <button class="nav-item active" data-view="overview"><span>▦</span> Overview</button>
         <button class="nav-item" data-view="incidents"><span>◈</span> Incidents <i id="navIncidentCount">0</i></button>
@@ -23,7 +23,7 @@
         <button class="nav-item" data-view="intelligence"><span>◎</span> Threat Intelligence</button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="system-card"><div class="system-card-head"><span class="pulse-dot"></span> SYSTEM HEALTH</div><strong>All systems operational</strong><small>Local inference engine · v1.0.0</small><div class="health-line"><span></span></div></div>
+        <div class="system-card"><div class="system-card-head"><span class="pulse-dot"></span> SYSTEM HEALTH</div><strong>All systems operational</strong><small>Local inference engine · v1.1.0</small><div class="health-line"><span></span></div></div>
         <div class="profile"><div class="avatar">SX</div><div><b>Security Analyst</b><small>Administrator</small></div><span class="profile-menu">•••</span></div>
       </div>
     </aside>
@@ -40,7 +40,7 @@
           <article class="metric"><div class="metric-label">EVENTS ANALYSED <span>↗</span></div><div class="metric-value" id="metricEvents">0</div><div class="metric-foot">Across current dataset</div></article>
           <article class="metric"><div class="metric-label">THREATS DETECTED <span class="red-text">◆</span></div><div class="metric-value" id="metricThreats">0</div><div class="metric-foot"><span class="red-text">Flagged events</span> requiring review</div></article>
           <article class="metric"><div class="metric-label">CRITICAL INCIDENTS <span class="red-text">▲</span></div><div class="metric-value" id="metricCritical">0</div><div class="metric-foot">High-priority investigations</div></article>
-          <article class="metric"><div class="metric-label">MODEL ACCURACY <span>✳</span></div><div class="metric-value" id="metricAccuracy">—</div><div class="metric-foot">Held-out synthetic test set</div></article>
+          <article class="metric"><div class="metric-label">MODEL ACCURACY <span>✳</span></div><div class="metric-value" id="metricAccuracy">—</div><div class="metric-foot" id="metricAccuracySub">Held-out 20% test split</div></article>
         </div>
         <div class="content-grid">
           <article class="panel chart-panel"><div class="panel-heading"><div><h3>Threat activity</h3><p>Events by detection category</p></div><span class="panel-chip">CURRENT DATASET</span></div><div class="bar-chart" id="categoryChart"></div></article>
@@ -59,35 +59,16 @@
         <div class="section-intro"><div><h2>Security log analyzer</h2><p>Inspect event logs with the local ML detection engine.</p></div><span class="model-pill">● LOGISTIC REGRESSION MODEL</span></div>
         <div class="analyzer-grid">
           <article class="panel upload-panel"><div class="upload-icon">⇧</div><h3>Import security logs</h3><p>Upload a CSV file containing security events. Or use the included sample dataset.</p><label class="upload-zone" for="fileInput"><span>＋</span><b>Choose a CSV or log file</b><small>CSV, TXT · up to 5 MB</small></label><input type="file" id="fileInput" accept=".csv,.txt,.log" hidden /><div class="upload-or">OR TRY A SCENARIO</div><div class="scenario-buttons"><button data-scenario="bruteforce">Brute-force login</button><button data-scenario="exfiltration">Data exfiltration</button><button data-scenario="portscan">Port scanning</button><button data-scenario="normal">Normal activity</button></div><div class="file-note" id="fileNote">No custom file loaded.</div></article>
-          <article class="panel"><div class="panel-heading"><div><h3>Analysis output</h3><p>Transparent model inference</p></div><span class="panel-chip">IN-BROWSER</span></div><div id="analysisOutput" class="analysis-empty"><div class="empty-symbol">⌁</div><b>Waiting for security events</b><p>Upload a file or select a scenario to run detection.</p></div></article>
+          <article class="panel"><div class="panel-heading"><div><h3>Analysis output &amp; ML validation</h3><p>Transparent inference &amp; held-out test metrics</p></div><span class="panel-chip">IN-BROWSER</span></div><div id="analysisOutput" class="analysis-empty"><div class="empty-symbol">⌁</div><b>Waiting for security events</b><p>Upload a file or select a scenario to run detection.</p></div><div id="mlMetricsBox" style="margin-top:14px;"></div></article>
         </div>
         <article class="panel table-panel"><div class="panel-heading"><div><h3>Parsed event results</h3><p id="parsedCount">No events processed yet</p></div><button class="text-btn" id="exportAnalysis">↓ Download results</button></div><div class="table-scroll"><table><thead><tr><th>SOURCE IP</th><th>EVENT</th><th>ML SCORE</th><th>SEVERITY</th><th>MODEL DECISION</th></tr></thead><tbody id="analysisTable"><tr><td colspan="5" class="empty-cell">No analysis results yet.</td></tr></tbody></table></div></article>
       </section>
 
       <section class="view" id="agentsView">
         <div class="section-intro"><div><h2>Agent command centre</h2><p>Four specialised agents collaborate in a sequential investigation pipeline.</p></div><button class="primary-btn" id="runAgentsBtn">▶ Execute agent workflow</button></div>
+        <article class="panel" style="margin-bottom:16px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+          <div><b style="font-size:0.9rem;">Optional Generative LLM Mode (Gemini API)</b><p style="font-size:0.8rem;opacity:0.75;margin:2px 0 0;">Leave blank for offline deterministic agents, or paste a free Gemini API key to generate live firewall rules &amp; executive briefs.</p></div>
+          <div style="display:flex;gap:8px;align-items:center;"><input type="password" id="geminiKeyInput" placeholder="AIzaSy... (Optional)" style="background:rgba(15,23,42,0.8);border:1px solid rgba(148,163,184,0.25);color:#fff;padding:8px 12px;border-radius:8px;font-family:'DM Mono',monospace;font-size:0.8rem;width:220px;" /><button class="secondary-btn" id="saveKeyBtn" style="padding:8px 14px;">Save Key</button></div>
+        </article>
         <div class="agent-grid">
           <article class="agent-card"><div class="agent-icon cyan">⌕</div><div class="agent-top"><span>AGENT 01</span><span class="agent-state" id="stateDetection">IDLE</span></div><h3>Detection Agent</h3><p>Extracts event features and evaluates suspicious activity using the trained classifier.</p><div class="agent-capability">FEATURE EXTRACTION · ML INFERENCE</div></article>
-          <article class="agent-card"><div class="agent-icon purple">◎</div><div class="agent-top"><span>AGENT 02</span><span class="agent-state" id="stateIntel">IDLE</span></div><h3>Threat Intelligence Agent</h3><p>Correlates event indicators with local threat patterns and known suspicious behaviours.</p><div class="agent-capability">IOC CORRELATION · CONTEXT</div></article>
-          <article class="agent-card"><div class="agent-icon orange">⌁</div><div class="agent-top"><span>AGENT 03</span><span class="agent-state" id="stateInvestigation">IDLE</span></div><h3>Investigation Agent</h3><p>Combines model confidence, rule matches and context to explain incident severity.</p><div class="agent-capability">EVIDENCE ANALYSIS · RISK SCORING</div></article>
-          <article class="agent-card"><div class="agent-icon green">⛨</div><div class="agent-top"><span>AGENT 04</span><span class="agent-state" id="stateResponse">IDLE</span></div><h3>Response Agent</h3><p>Produces prioritised, human-approved containment recommendations and reports.</p><div class="agent-capability">REMEDIATION · REPORT GENERATION</div></article>
-        </div>
-        <article class="panel workflow-panel"><div class="panel-heading"><div><h3>Investigation execution trace</h3><p>Agent messages and task hand-offs</p></div><span class="panel-chip">AUDIT TRAIL</span></div><div class="trace-list" id="agentTrace"><div class="trace-empty">Run the workflow to view agent activity.</div></div></article>
-      </section>
-
-      <section class="view" id="intelligenceView">
-        <div class="section-intro"><div><h2>Threat intelligence</h2><p>Local indicator library and detection knowledge base.</p></div><span class="model-pill">OFFLINE KNOWLEDGE BASE</span></div>
-        <div class="intel-grid">
-          <article class="panel"><div class="panel-heading"><div><h3>Indicator library</h3><p>Example indicators used by the demo engine</p></div></div><div class="ioc-list" id="iocList"></div></article>
-          <article class="panel"><div class="panel-heading"><div><h3>Detection playbooks</h3><p>Behavioural patterns monitored by Sentinel X</p></div></div><div class="playbook-list"><div><span class="playbook-icon">01</span><div><b>Credential attack</b><p>Repeated authentication failures from one source.</p></div><span class="severity high">HIGH</span></div><div><span class="playbook-icon">02</span><div><b>Data exfiltration</b><p>Unusually high outbound data transfer volume.</p></div><span class="severity critical">CRITICAL</span></div><div><span class="playbook-icon">03</span><div><b>Reconnaissance</b><p>High-volume connection attempts across ports.</p></div><span class="severity medium">MEDIUM</span></div><div><span class="playbook-icon">04</span><div><b>Privilege escalation</b><p>Unexpected privilege changes or admin access.</p></div><span class="severity high">HIGH</span></div></div></article>
-        </div>
-        <article class="panel"><div class="panel-heading"><div><h3>Detection methodology</h3><p>How the prototype reaches its decisions</p></div></div><div class="method-grid"><div><b>01 / FEATURE ENGINEERING</b><p>Raw events are converted into numerical indicators such as failed logins, bytes transferred, unique ports and privileged access.</p></div><div><b>02 / SUPERVISED LEARNING</b><p>A logistic regression classifier is trained in-browser on labelled synthetic examples and evaluated on a held-out test set.</p></div><div><b>03 / AGENT ORCHESTRATION</b><p>Specialised deterministic agents pass structured findings through a transparent investigation workflow.</p></div><div><b>04 / HUMAN OVERSIGHT</b><p>Recommendations are advisory. No real accounts, machines or network devices are automatically modified.</p></div></div></article>
-      </section>
-      <footer> SENTINEL X <span>·</span> ACADEMIC CYBERSECURITY PROTOTYPE <span>·</span> LOCAL ML INFERENCE</footer>
-    </main>
-  </div>
-  <div class="toast" id="toast"></div>
-  <div class="modal-backdrop" id="incidentModal"><div class="modal"><button class="modal-close" id="closeModal">×</button><div id="modalContent"></div></div></div>
-  <script src="app.js"></script>
-</body>
-</html>
