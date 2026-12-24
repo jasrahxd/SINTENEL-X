@@ -72,3 +72,26 @@
         </article>
         <div class="agent-grid">
           <article class="agent-card"><div class="agent-icon cyan">⌕</div><div class="agent-top"><span>AGENT 01</span><span class="agent-state" id="stateDetection">IDLE</span></div><h3>Detection Agent</h3><p>Extracts event features and evaluates suspicious activity using the trained classifier.</p><div class="agent-capability">FEATURE EXTRACTION · ML INFERENCE</div></article>
+                    <article class="agent-card"><div class="agent-icon purple">◎</div><div class="agent-top"><span>AGENT 02</span><span class="agent-state" id="stateIntel">IDLE</span></div><h3>Threat Intelligence Agent</h3><p>Correlates event indicators with local threat patterns and known suspicious behaviours.</p><div class="agent-capability">IOC CORRELATION · CONTEXT</div></article>
+          <article class="agent-card"><div class="agent-icon orange">⌁</div><div class="agent-top"><span>AGENT 03</span><span class="agent-state" id="stateInvestigation">IDLE</span></div><h3>Investigation Agent</h3><p>Combines model confidence, rule matches and context to explain incident severity.</p><div class="agent-capability">EVIDENCE ANALYSIS · RISK SCORING</div></article>
+          <article class="agent-card"><div class="agent-icon green">⛨</div><div class="agent-top"><span>AGENT 04</span><span class="agent-state" id="stateResponse">IDLE</span></div><h3>Response Agent</h3><p>Produces prioritised, human-approved containment recommendations and AI playbooks.</p><div class="agent-capability">REMEDIATION · AI PLAYBOOKS</div></article>
+        </div>
+        <article class="panel workflow-panel"><div class="panel-heading"><div><h3>Investigation execution trace</h3><p>Agent messages and task hand-offs</p></div><span class="panel-chip" id="agentModeChip">OFFLINE DETERMINISTIC</span></div><div class="trace-list" id="agentTrace"><div class="trace-empty">Run the workflow to view agent activity.</div></div></article>
+      </section>
+
+      <section class="view" id="intelligenceView">
+        <div class="section-intro"><div><h2>Threat intelligence</h2><p>Local indicator library and detection knowledge base.</p></div><span class="model-pill">OFFLINE KNOWLEDGE BASE</span></div>
+        <div class="intel-grid">
+          <article class="panel"><div class="panel-heading"><div><h3>Indicator library</h3><p>Example indicators used by the demo engine</p></div></div><div class="ioc-list" id="iocList"></div></article>
+          <article class="panel"><div class="panel-heading"><div><h3>Detection playbooks</h3><p>Behavioural patterns monitored by Sentinel X</p></div></div><div class="playbook-list"><div><span class="playbook-icon">01</span><div><b>Credential attack</b><p>Repeated authentication failures from one source.</p></div><span class="severity high">HIGH</span></div><div><span class="playbook-icon">02</span><div><b>Data exfiltration</b><p>Unusually high outbound data transfer volume.</p></div><span class="severity critical">CRITICAL</span></div><div><span class="playbook-icon">03</span><div><b>Reconnaissance</b><p>High-volume connection attempts across ports.</p></div><span class="severity medium">MEDIUM</span></div><div><span class="playbook-icon">04</span><div><b>Privilege escalation</b><p>Unexpected privilege changes or admin access.</p></div><span class="severity high">HIGH</span></div></div></article>
+        </div>
+        <article class="panel"><div class="panel-heading"><div><h3>Detection methodology</h3><p>How the prototype reaches its decisions</p></div></div><div class="method-grid"><div><b>01 / FEATURE ENGINEERING</b><p>Raw events are converted into numerical indicators such as failed logins, bytes transferred, unique ports and privileged access.</p></div><div><b>02 / SUPERVISED LEARNING</b><p>A logistic regression classifier is trained in-browser on labelled telemetry and evaluated on a held-out 20% test set with Confusion Matrix metrics.</p></div><div><b>03 / AGENT ORCHESTRATION</b><p>Specialised agents pass structured findings through a transparent investigation workflow with optional LLM playbook synthesis.</p></div><div><b>04 / HUMAN OVERSIGHT</b><p>Recommendations are advisory. No real accounts, machines or network devices are automatically modified.</p></div></div></article>
+      </section>
+      <footer> SENTINEL X <span>·</span> ACADEMIC CYBERSECURITY PROTOTYPE <span>·</span> LOCAL ML INFERENCE</footer>
+    </main>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="incidentModal"><div class="modal"><button class="modal-close" id="closeModal">×</button><div id="modalContent"></div></div></div>
+  <script src="app.js"></script>
+</body>
+</html>
